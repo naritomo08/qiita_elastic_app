@@ -306,6 +306,7 @@ TARGET_DATE="2026-06-20"
 /opt/iceberg/bin/load_nginx_access_to_iceberg.sh "${TARGET_DATE}" qiita-search-frontend
 /opt/iceberg/bin/load_nginx_access_to_iceberg.sh "${TARGET_DATE}" elastic-search-frontend
 /opt/iceberg/bin/load_nginx_access_to_iceberg.sh "${TARGET_DATE}" trino-search-frontend
+/opt/iceberg/bin/load_nginx_access_to_iceberg.sh "${TARGET_DATE}" access-elastic-frontend
 /opt/iceberg/bin/load_nginx_access_to_iceberg.sh "${TARGET_DATE}" tubu-frontend
 /opt/iceberg/bin/load_nginx_access_to_iceberg.sh "${TARGET_DATE}" tubustg-frontend
 ```
