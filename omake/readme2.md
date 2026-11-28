@@ -629,12 +629,26 @@ for base in \
 do
   echo "[INFO] base=$base"
 
-  hdfs dfs -ls "$base" 2>/dev/null | awk '$1 ~ /^d/ {print $8}' | while read -r dt_dir; do
+  # ディレクトリが存在しない場合は次へ
+  if ! hdfs dfs -test -d "$base"; then
+    echo "[INFO] skip: directory does not exist: $base"
+    continue
+  fi
+
+  # ディレクトリ一覧の取得に失敗しても次へ
+  if ! dir_list="$(hdfs dfs -ls "$base" 2>/dev/null)"; then
+    echo "[WARN] failed to list directory: $base"
+    continue
+  fi
+
+  while read -r dt_dir; do
+    [ -n "$dt_dir" ] || continue
+
     echo "[INFO] dt_dir=$dt_dir"
 
     dir_name="$(basename "$dt_dir")"
 
-    # authlog_iceberg / syslog_iceberg / nginx_access_curated は直近14日を対象外にする
+    # Iceberg系は直近14日を対象外にする
     if [ "$base" = "/warehouse/iceberg/logs/authlog_iceberg/data" ] || \
        [ "$base" = "/warehouse/iceberg/logs/syslog_iceberg/data" ] || \
        [ "$base" = "/warehouse/iceberg/logs/nginx_access_curated/data" ]; then
@@ -642,7 +656,7 @@ do
       case "$dir_name" in
         dt=????-??-??)
           part_date="${dir_name#dt=}"
-          if [ "$part_date" \> "$CUTOFF_14" ] || [ "$part_date" = "$CUTOFF_14" ]; then
+          if [[ "$part_date" > "$CUTOFF_14" || "$part_date" == "$CUTOFF_14" ]]; then
             echo "[INFO] skip recent iceberg dir=$dt_dir"
             continue
           fi
@@ -650,12 +664,21 @@ do
       esac
     fi
 
-    hdfs dfs -ls "$dt_dir" 2>/dev/null | awk '$1 ~ /^d/ {print $8}' | while read -r subdir; do
-      hdfs dfs -rmdir "$subdir" 2>/dev/null || true
-    done
+    # サブディレクトリの取得
+    if subdir_list="$(hdfs dfs -ls "$dt_dir" 2>/dev/null)"; then
+      while read -r subdir; do
+        [ -n "$subdir" ] || continue
+        hdfs dfs -rmdir "$subdir" 2>/dev/null || true
+      done < <(printf '%s\n' "$subdir_list" | awk '$1 ~ /^d/ {print $8}')
+    else
+      echo "[INFO] no subdirectories or unable to list: $dt_dir"
+    fi
 
+    # 空の場合だけ削除。空でなければそのまま残す
     hdfs dfs -rmdir "$dt_dir" 2>/dev/null || true
-  done
+
+  done < <(printf '%s\n' "$dir_list" | awk '$1 ~ /^d/ {print $8}')
+
 done
 EOS
 
